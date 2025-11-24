@@ -1,0 +1,120 @@
+syntax = "proto3";
+
+package teleop;
+option go_package = "./internal/python/proto/gen;gen"; // 生成Go代码的路径和包名
+
+// 通用空请求（无参数时使用）
+message EmptyRequest {}
+
+// 通用空响应（无返回值时使用）
+message EmptyResponse {}
+
+// 获取node_id请求（无参数）
+message GetNodeIDRequest {}
+
+// 获取node_id响应
+message GetNodeIDResponse {
+  int32 id = 1; // 节点ID，对应JSON-RPC中的result.id
+}
+
+// 设备类型配置中的参数定义（如serial、ip等）
+message ConfigParam {
+  string type = 1; // 参数类型（string/integer）
+  string description = 2; // 参数描述
+  int32 int_default = 3; // 整数类型默认值（按需使用）
+  string str_default = 4; // 字符串类型默认值（按需使用）
+}
+
+// 设备型号配置（如RealSenseCamera、RealMan）
+message DeviceTypeConfig {
+  string name = 1; // 设备名称
+  string description = 2; // 设备描述
+  map<string, ConfigParam> need_config = 3; // 所需配置参数
+}
+
+// 设备类型分类（Camera/Robot/VR）
+message DeviceCategory {
+  map<string, DeviceTypeConfig> types = 1; // 该分类下的所有型号
+}
+
+// 获取设备类型配置响应
+message GetDeviceTypesResponse {
+  map<string, DeviceCategory> categories = 1; // 按类别分组的设备配置
+}
+
+// 遥操组配置中的参数需求（如left_arm、vr等）
+message TeleopGroupParam {
+  string name = 1; // 参数名称
+  string describe = 2; // 参数描述
+  string category = 3; // 关联设备类别（robot/vr/camera）
+}
+
+// 遥操组类型配置（如DefaultTeleopGroup）
+message TeleopGroupType {
+  string name = 1; // 遥操组名称
+  string description = 2; // 遥操组描述
+  repeated TeleopGroupParam need_config = 3; // 所需配置参数列表
+}
+
+// 获取遥操组类型配置响应
+message GetTeleopGroupTypesResponse {
+  map<string, TeleopGroupType> types = 1; // 所有遥操组类型配置
+}
+
+// 设备测试请求
+message TestDeviceRequest {
+  string category = 1; // 设备类别（robot/camera/vr）
+  string type = 2; // 设备型号（realman/realsense等）
+  map<string, string> config = 3; // 测试配置（ip/serial等）
+}
+
+// 设备测试响应
+message TestDeviceResponse {
+  int32 result = 1; // 测试结果（1=成功，0=失败，对应JSON-RPC的result）
+}
+
+// 遥操组操作请求（启动/停止）
+message TeleopGroupRequest {
+  int32 id = 1; // 遥操组ID
+}
+
+// 新增：API 请求转发的消息结构
+message ApiForwardRequest {
+  string api_path = 1;       // API路径（如"/api/device/control"）
+  string method = 2;         // 请求方法（GET/POST等）
+  map<string, string> headers = 3; // 请求头
+  bytes body = 4;            // 请求体（序列化后的JSON）
+}
+
+message ApiForwardResponse {
+  int32 Code = 1;
+  string Message = 2;
+  bytes Data = 3;
+  bool IsFinal = 4;
+}
+
+// 主服务接口定义
+service TeleopService {
+  // 获取节点ID
+  rpc GetNodeID (GetNodeIDRequest) returns (GetNodeIDResponse);
+
+  // 获取设备类型配置
+  rpc GetDeviceTypes (EmptyRequest) returns (GetDeviceTypesResponse);
+
+  // 获取遥操组类型配置
+  rpc GetTeleopGroupTypes (EmptyRequest) returns (GetTeleopGroupTypesResponse);
+
+  // 设备测试
+  rpc TestDevice (TestDeviceRequest) returns (TestDeviceResponse);
+
+  // 配置刷新（通知类接口，无返回值）
+  rpc UpdateConfig (EmptyRequest) returns (EmptyResponse);
+
+  // 启动遥操组
+  rpc StartTeleopGroup (TeleopGroupRequest) returns (EmptyResponse);
+
+  // 停止遥操组
+  rpc StopTeleopGroup (TeleopGroupRequest) returns (EmptyResponse);
+
+  rpc ForwardApiStream (ApiForwardRequest) returns (stream ApiForwardResponse);
+}
